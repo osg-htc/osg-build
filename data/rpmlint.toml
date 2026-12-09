@@ -1,0 +1,20 @@
+# osg-build lint configuration for rpmlint 2.x; rpmlint.cfg is the rpmlint 1.x equivalent
+Filters = [
+    "description-line-too-long",
+    # rpmlint 2.x reports unknown words, such as osg, as errors
+    "spelling-error",
+    "incoherent-version-in-changelog",
+    "no-signature",
+    "no-%build-section",
+    "invalid-url",
+    "source-or-patch-not-compressed",
+    "no-packager-tag",
+    # following not needed in EL 6+
+    "no-cleaning-of-buildroot",
+    "no-buildroot-tag",
+    "no-%clean-section",
+    # rpmlint 2.x flags a %clean section instead of a missing one
+    "superfluous-%clean-section",
+    # rpmlint is missing valid licenses like ASL 2.0 (Apache Software License 2.0)
+    "invalid-license",
+]

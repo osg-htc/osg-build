@@ -26,8 +26,39 @@ from osgbuild.utils import (
 class TestLint(TestCase):
     """Tests for 'lint' task"""
 
+    # A spec that lints clean under rpmlint 1.x (EL8, EL9) and 2.x (EL10)
+    SPEC = """\
+Name:           lintme
+Version:        1.0
+Release:        1%{?dist}
+Summary:        Test package for the osg-build lint task
+License:        Apache-2.0
+URL:            https://github.com/osg-htc/osg-build
+BuildArch:      noarch
+
+%description
+Test package for the osg-build lint task.
+
+%prep
+
+%build
+
+%install
+mkdir -p %{buildroot}%{_datadir}/lintme
+echo hello > %{buildroot}%{_datadir}/lintme/hello
+
+%files
+%{_datadir}/lintme
+
+%changelog
+* Wed Dec 09 2026 OSG Software <help@osg-htc.org> - 1.0-1
+- Initial package
+"""
+
     def setUp(self):
-        self.pkg_dir = common_setUp(opj(OSG_36, "condor"), "{2023-07-21}")
+        self.pkg_dir = opj(go_to_temp_dir(), "lintme")
+        os.makedirs(opj(self.pkg_dir, "osg"))
+        unslurp(opj(self.pkg_dir, "osg", "lintme.spec"), self.SPEC)
 
     def test_lint(self):
         out = backtick_osg_build(["lint", self.pkg_dir])
@@ -38,8 +69,8 @@ class TestLint(TestCase):
                 "unexpected number of packages checked")
             self.assertRegex(
                 out,
-                re.escape("rpmlint ok for condor"),
-                "rpmlint not ok for condor")
+                re.escape("rpmlint ok for lintme"),
+                "rpmlint not ok for lintme")
         except:
             errprintf("Problems found. Output:\n%s", out)
             raise

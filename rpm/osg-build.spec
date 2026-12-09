@@ -134,6 +134,7 @@ fi
 %{python_sitelib}/osgbuild/utils.py*
 %{python_sitelib}/osgbuild/version.py*
 %{_datadir}/%{name}/rpmlint.cfg
+%{_datadir}/%{name}/rpmlint.toml
 %{python_sitelib}/osgbuild/__pycache__
 
 %files mock

@@ -4,6 +4,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unittest
 from os.path import join as opj
 
 from osgbuild import svn
@@ -20,6 +21,11 @@ OSG_24_MAIN = "native/redhat/branches/24-main"
 OSG_24_UPCOMING = "native/redhat/branches/24-upcoming"
 OSG_25_MAIN = "native/redhat/branches/25-main"
 OSG_25_UPCOMING = "native/redhat/branches/25-upcoming"
+
+# GitHub Actions runners have no OSG Koji credentials or ~/.osg-koji config.
+needs_koji = unittest.skipIf(
+    os.environ.get("GITHUB_ACTIONS") == "true",
+    "needs the OSG Koji hub and ~/.osg-koji config, which GitHub Actions does not have")
 
 
 def regex_in_list(pattern, listing):

@@ -14,11 +14,13 @@ from osgbuild.test.common import (
     backtick_osg_build,
     checked_osg_build,
     common_setUp,
+    needs_koji,
     regex_in_list,
 )
 from osgbuild.utils import CalledProcessError, errprintf
 
 
+@needs_koji
 class TestKoji(TestCase):
     """Tests for koji"""
 
@@ -101,6 +103,7 @@ class TestKoji(TestCase):
         self.fail("did not detect attempt to build for wrong branch (no error message)")
 
 
+@needs_koji
 class TestKojiNewUpcoming(TestCase):
     def setUp(self):
         self.pkg_dir = common_setUp(opj(OSG_23_MAIN, "osg-xrootd"),
@@ -137,6 +140,7 @@ class TestKojiNewUpcoming(TestCase):
         self.assertTrue(self.is_building_for("osg-3.6-upcoming-el9", output))
 
 
+@needs_koji
 class TestKojiLong(TestCase):
     def setUp(self):
         self.pkg_dir = common_setUp(opj(OSG_23_MAIN, "osg-xrootd"),
@@ -160,6 +164,7 @@ class TestKojiMisc(TestCase):
                         "want_vcs not true for non-scratch build")
 
 
+@needs_koji
 class TestMock(TestCase):
     """Tests for mock"""
 

@@ -251,7 +251,7 @@ class TestFetch(TestCase):
 
         self.assertTrue(
             regex_in_list(
-                r"cvmfs-config-osg-2[.]1-1[.]osg[.]el\d[.]src[.]rpm",
+                r"cvmfs-config-osg-2[.]1-1[.]osg[.]el\d+[.]src[.]rpm",
                 contents),
             "srpm not successfully built")
 

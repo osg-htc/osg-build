@@ -1,0 +1,40 @@
+name: Tests
+
+on:
+  push:
+    branches: [V2-branch]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: EL${{ matrix.el }}
+    runs-on: ubuntu-latest
+    container: almalinux:${{ matrix.el }}
+    strategy:
+      fail-fast: false
+      matrix:
+        el: [8, 9, 10]
+    steps:
+      - name: Install dependencies
+        run: |
+          dnf -y install epel-release
+          # Runtime deps of osg-build-base and osg-build-koji (rpm/osg-build.spec), plus gpg for osg-promote
+          dnf -y install git-core python3 subversion rpm-build rpmlint wget quilt epel-rpm-macros python3-koji gnupg2
+          if [ "${{ matrix.el }}" = 8 ]; then
+            dnf -y install python3-dataclasses python3-importlib-resources
+          fi
+
+      - uses: actions/checkout@v7
+
+      # Tests that need the OSG Koji are skipped when GITHUB_ACTIONS=true.
+      - name: Run tests
+        run: |
+          export PYTHONPATH="$PWD"
+          python3 -m unittest -v \
+            osgbuild.test.test_osgbuild \
+            osgbuild.test.test_osgbuild_koji \
+            osgbuild.test.test_osgpromote

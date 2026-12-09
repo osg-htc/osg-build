@@ -3,7 +3,7 @@ Changelog
 
 This is the changelog of the V2-branch of the OSG Build Tools.
 
-## Unreleased
+## 2.4.0 - 2026-12-09
 
 ### Added
 
@@ -12,9 +12,15 @@ This is the changelog of the V2-branch of the OSG Build Tools.
   its `go.sum` hash, and write them to `NAME-VERSION-goproxy.tar.gz` so a Go
   package can be built offline with `GOPROXY=file://...`.
 
+- Support rpmlint v2 in the 'lint' task.
+
 ### Fixed
 
 - `utils.chdir()` restores the previous working directory when the body raises.
+
+### Removed
+
+- Remove OSG 3.6 promotion routes.
 
 
 ## 2.3.1 - 2026-10-22

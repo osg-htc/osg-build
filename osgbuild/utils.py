@@ -608,8 +608,10 @@ def comma_join(iterable):
 def chdir(directory):
     olddir = os.getcwd()
     os.chdir(directory)
-    yield
-    os.chdir(olddir)
+    try:
+        yield
+    finally:
+        os.chdir(olddir)
 
 
 def split_nvr(build):

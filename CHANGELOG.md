@@ -14,6 +14,8 @@ This is the changelog of the V2-branch of the OSG Build Tools.
 
 - Support rpmlint v2 in the 'lint' task.
 
+- Add CI using GitHub Actions.
+
 ### Fixed
 
 - `utils.chdir()` restores the previous working directory when the body raises.

@@ -3,6 +3,13 @@ Changelog
 
 This is the changelog of the V2-branch of the OSG Build Tools.
 
+## 2.4.1 - 2026-12-09
+
+### Fixed
+
+- Fix osg-promote failures due to references to the keys that the OSG 3.6
+  promotion routes used. Also removed the devops promotion routes.
+
 ## 2.4.0 - 2026-12-09
 
 ### Added

@@ -26,6 +26,8 @@ Possible fields names:
     filename: outfile if different than uri basename (type=uri, optional)
     sha1sum:  chksum of downloaded file (type=uri/cached, optional)
     submodules: true/false if we should include submodules in the archive (type=git/github, optional)
+    gomod:    true/false if we should also fetch the Go modules listed in the
+              repo's go.sum (type=git/github, optional; see below)
 
 
 Each line is associated with a source 'type':
@@ -52,22 +54,47 @@ If type is unspecified, it will be inferred by the form of the first argument:
     pkg/version/file.ext -> cached
     proto://...          -> uri
     /abs/path/to/file    -> uri (file://)
+
+
+Go modules (gomod=true):
+
+    RPM builds in Koji have no network access, so a Go program's
+    dependencies must be in the SRPM.  With gomod=true, every module version
+    in the go.sum at the root of the repo is downloaded from the Go module
+    proxy and checked against its go.sum hash.  The files are written to a
+    second tarball, NAME-VERSION-goproxy.tar.gz, laid out as a module proxy
+    under a top-level 'goproxy/' directory.  A spec file uses it like this:
+
+        Source1: %{name}-%{version}-goproxy.tar.gz
+        %prep
+        %setup -q -a 1
+        %build
+        export GOPROXY=file://$PWD/goproxy GOSUMDB=off GOTOOLCHAIN=local
+        export GOMODCACHE=$PWD/.gomodcache GOFLAGS="-mod=readonly -modcacherw"
+
+    The go command checks each module against go.sum again when the RPM is
+    built.
 """
 
 # pylint: disable=W0614
+import base64
 import collections
+import concurrent.futures
 import fnmatch
+import gzip
 import hashlib
 import logging
 import glob
 import re
 import os
+import tarfile
 import tempfile
 import shutil
 import sys
 import urllib
 import urllib.error
 import urllib.request
+import zipfile
 
 from typing import Optional
 
@@ -183,10 +210,10 @@ def chunked_read(handle, size=64*1024):
         chunk = handle.read(size)
 
 
-def check_file_checksum(path, sha1sum, got_sha1sum, nocheck):
-    efmt = "sha1 mismatch for '%s':\n    expected: %s\n         got: %s"
+def check_file_checksum(path, sha1sum, got_sha1sum, nocheck, kind="sha1"):
+    efmt = "%s mismatch for '%s':\n    expected: %s\n         got: %s"
     if sha1sum != got_sha1sum:
-        msg = efmt % (path, sha1sum, got_sha1sum)
+        msg = efmt % (kind, path, sha1sum, got_sha1sum)
         if nocheck:
             log.warning(msg + "\n    (ignored)")
         else:
@@ -227,7 +254,8 @@ def fetch_github_source(repo, tag, hash=None, ops=None, **kw):
 
 
 def fetch_git_source(url, tag, hash=None, ops=None,
-        name=None, spec=None, tarball=None, prefix=None, submodules=False):
+        name=None, spec=None, tarball=None, prefix=None, submodules=False,
+        gomod=False):
     name = name or re.sub(r'\.git$', '', os.path.basename(url))
     (_almost_required if ops.nocheck else _required)(hash, 'hash')
     spec = ops.want_spec and ("rpm/%s.spec" % name if spec is None else spec)
@@ -239,8 +267,14 @@ def fetch_git_source(url, tag, hash=None, ops=None,
     with tempfile.TemporaryDirectory(dir=ops.destdir) as tempdir:
         with utils.chdir(tempdir):
             return git_archive_remote_ref(
-                url, tag, hash, prefix, tarball, spec, submodules, ops
+                url, tag, hash, prefix, tarball, spec, submodules, ops,
+                gomod=_is_true(gomod)
             )
+
+
+def _is_true(value):
+    """Interpret a true/false field from a .source line"""
+    return bool(value) and str(value).lower() not in {"none", "false", "0"}
 
 
 def update_env(key, val):
@@ -264,7 +298,8 @@ def unchecked_call2(*args, **kw):
 
 def git_archive_remote_ref(
         url: str, tag: str, hash: Optional[str], prefix: str, tarball: str,
-        spec: Optional[str], submodules: bool, ops: FetchOptions
+        spec: Optional[str], submodules: bool, ops: FetchOptions,
+        gomod: bool = False
 ):
     """
     Create a tarball from a git tag (or branch) using git archive, optionally with submodules.
@@ -278,9 +313,10 @@ def git_archive_remote_ref(
         spec: optional, the path to the spec file within the git repo
         submodules: boolean, set to true if we should fetch submodules after checking out the main repo
         ops: other options
+        gomod: boolean, set to true if we should also create a tarball of the Go modules in go.sum
 
     Returns:
-        The path to the created tarball.
+        The paths to the created tarball(s) and the spec file, if any.
     """
     log.info('Retrieving %s %s' % (url, tag))
     try:
@@ -303,7 +339,12 @@ def git_archive_remote_ref(
         'git', 'archive', f'--prefix={prefix}/', f'--output={dest_tar}', got_sha
     ])
 
-    if submodules and str(submodules).lower() not in {"none", "false", "0"}:
+    goproxy_tar_gz = None
+    if gomod:
+        goproxy_tar_gz = os.path.join(ops.destdir, prefix + "-goproxy.tar.gz")
+        make_goproxy_tarball(got_sha, goproxy_tar_gz, ops)
+
+    if _is_true(submodules):
         # We are asked for submodules. Pull all the submodules:
         utils.checked_call(['git', 'submodule', 'update', '--init', '--recursive'])
         # Create a tarball for each submodule, then append that tarball to the main tarball.
@@ -323,7 +364,184 @@ def git_archive_remote_ref(
     if spec:
         spec = try_get_spec(ops.destdir, got_sha, spec)
 
-    return list(filter(None, [dest_tar_gz, spec]))
+    return list(filter(None, [dest_tar_gz, goproxy_tar_gz, spec]))
+
+
+# Go module proxy used by gomod=true.  Overridable for testing.
+GOPROXY_URL = "https://proxy.golang.org"
+GOPROXY_DOWNLOAD_THREADS = 8
+GOPROXY_TIMEOUT = 120
+
+# A module path or version as it may appear in go.sum.  Paths are checked
+# again element by element in _check_go_sum_path(), because they become
+# file paths in the goproxy tree.
+_GO_PATH_RE = re.compile(r"^[A-Za-z0-9._~+/-]+$")
+_GO_VERSION_RE = re.compile(r"^v[A-Za-z0-9._+-]+$")
+
+
+def go_escape(s: str) -> str:
+    """Case-encode a module path or version for the module proxy protocol:
+    each upper-case letter becomes '!' followed by its lower-case form."""
+    return re.sub(r"[A-Z]", lambda m: "!" + m.group(0).lower(), s)
+
+
+def _check_go_sum_path(path, version):
+    if not _GO_PATH_RE.match(path) or not _GO_VERSION_RE.match(version):
+        raise SourceLineError("Invalid module in go.sum: %s %s" % (path, version))
+    for elem in path.split("/"):
+        if elem in ("", ".", ".."):
+            raise SourceLineError("Invalid module in go.sum: %s %s" % (path, version))
+
+
+def parse_go_sum(text: str):
+    """Parse the contents of a go.sum file.
+
+    Returns a sorted list of (path, version, mod_hash, zip_hash) tuples, one
+    per module version.  mod_hash is the hash of the module's go.mod file and
+    zip_hash the hash of its zip; zip_hash is None for modules whose go.mod
+    is needed only to resolve the module graph.  golang.org/toolchain entries
+    are skipped: the build uses the go installed in the buildroot.
+    """
+    mods = {}
+    for lineno, line in enumerate(text.splitlines(), 1):
+        fields = line.split()
+        if not fields:
+            continue
+        if len(fields) != 3:
+            raise SourceLineError("Malformed go.sum line %d: %r" % (lineno, line))
+        path, version, digest = fields
+        is_mod = version.endswith("/go.mod")
+        if is_mod:
+            version = version[:-len("/go.mod")]
+        _check_go_sum_path(path, version)
+        if path == "golang.org/toolchain":
+            continue
+        entry = mods.setdefault((path, version), [None, None])
+        entry[0 if is_mod else 1] = digest
+    return sorted((path, version, hashes[0], hashes[1])
+                  for (path, version), hashes in mods.items())
+
+
+def go_dirhash(files) -> str:
+    """Go's "h1:" hash (golang.org/x/mod/sumdb/dirhash.Hash1) of a set of
+    files, given as (name, bytes) pairs."""
+    summary = hashlib.sha256()
+    for name, data in sorted(files, key=lambda f: f[0]):
+        if "\n" in name:
+            raise ValueError("file name contains a newline: %r" % name)
+        summary.update(("%s  %s\n" % (hashlib.sha256(data).hexdigest(), name)).encode())
+    return "h1:" + base64.b64encode(summary.digest()).decode()
+
+
+def go_mod_hash(data: bytes) -> str:
+    """The go.sum hash of a module's go.mod file"""
+    return go_dirhash([("go.mod", data)])
+
+
+def go_zip_hash(zip_path: str) -> str:
+    """The go.sum hash of a module zip file"""
+    with zipfile.ZipFile(zip_path) as zf:
+        return go_dirhash((info.filename, zf.read(info)) for info in zf.infolist())
+
+
+def _download_go_file(url, outfile):
+    log.debug("Retrieving %s", url)
+    try:
+        handle = urllib.request.urlopen(url, timeout=GOPROXY_TIMEOUT)
+    except (urllib.error.URLError, OSError) as err:
+        raise CouldNotDownload("Unable to download %s: %s" % (url, err)) from err
+    try:
+        with handle, open(outfile, "wb") as desthandle:
+            for chunk in chunked_read(handle):
+                desthandle.write(chunk)
+    except (urllib.error.URLError, OSError) as err:
+        raise CouldNotDownload("Unable to download %s: %s" % (url, err)) from err
+
+
+def _fetch_go_module(proxy, destdir, path, version, mod_hash, zip_hash, nocheck):
+    """Download one module version into a goproxy tree rooted at destdir,
+    checking each file against its go.sum hash."""
+    rel = "%s/@v/%s" % (go_escape(path), go_escape(version))
+    os.makedirs(os.path.join(destdir, os.path.dirname(rel)), exist_ok=True)
+    mod_file = os.path.join(destdir, rel + ".mod")
+    _download_go_file("%s/%s.mod" % (proxy, rel), mod_file)
+    if mod_hash:
+        with open(mod_file, "rb") as f:
+            got = go_mod_hash(f.read())
+        check_file_checksum(mod_file, mod_hash, got, nocheck, kind="go.sum hash")
+    if zip_hash:
+        zip_file = os.path.join(destdir, rel + ".zip")
+        _download_go_file("%s/%s.zip" % (proxy, rel), zip_file)
+        try:
+            got = go_zip_hash(zip_file)
+        except zipfile.BadZipFile as err:
+            got = "unreadable zip (%s)" % err
+        check_file_checksum(zip_file, zip_hash, got, nocheck, kind="go.sum hash")
+
+
+def _deterministic_tar_gz(srcdir, arcname, outfile):
+    """Write srcdir to outfile as a .tar.gz with the top directory arcname,
+    with sorted entries and no timestamps or owners, so the same input
+    gives the same bytes."""
+    def tarinfo(fullpath, name):
+        info = tarfile.TarInfo(name)
+        info.mtime = 0
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        if os.path.isdir(fullpath):
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+        else:
+            info.size = os.path.getsize(fullpath)
+            info.mode = 0o644
+        return info
+
+    with open(outfile, "wb") as raw, \
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz, \
+            tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tar:
+        tar.addfile(tarinfo(srcdir, arcname))
+        for dirpath, dirnames, filenames in os.walk(srcdir):
+            dirnames.sort()
+            reldir = os.path.relpath(dirpath, srcdir)
+            for name in dirnames:
+                tar.addfile(tarinfo(os.path.join(dirpath, name),
+                                    os.path.normpath(os.path.join(arcname, reldir, name))))
+            for name in sorted(filenames):
+                fullpath = os.path.join(dirpath, name)
+                with open(fullpath, "rb") as f:
+                    tar.addfile(tarinfo(fullpath,
+                                        os.path.normpath(os.path.join(arcname, reldir, name))),
+                                f)
+
+
+def make_goproxy_tarball(tree_sha: str, outfile: str, ops: FetchOptions,
+                         proxy: Optional[str] = None):
+    """Create a tarball of a Go module proxy holding every module in go.sum.
+
+    Must be called from within the git checkout.  go.mod and go.sum are read
+    from tree_sha, the commit that was verified against the 'hash' field.
+    The tarball has the single top-level directory 'goproxy'.
+    """
+    proxy = (proxy or GOPROXY_URL).rstrip("/")
+    _, rc = utils.sbacktick(["git", "cat-file", "-e", "%s:go.mod" % tree_sha], err2out=True)
+    if rc:
+        raise SourceLineError("gomod=true but there is no go.mod at the top of the repo")
+    go_sum, rc = utils.sbacktick(["git", "show", "%s:go.sum" % tree_sha], err2out=True)
+    modules = parse_go_sum(go_sum) if rc == 0 else []
+    n_zips = sum(1 for m in modules if m[3])
+    log.info("Retrieving %d Go modules (%d zips) from %s", len(modules), n_zips, proxy)
+
+    with tempfile.TemporaryDirectory(dir=ops.destdir) as tempdir:
+        tree = os.path.join(tempdir, "goproxy")
+        os.mkdir(tree)
+        with concurrent.futures.ThreadPoolExecutor(GOPROXY_DOWNLOAD_THREADS) as pool:
+            futures = [pool.submit(_fetch_go_module, proxy, tree, *module, ops.nocheck)
+                       for module in modules]
+            for future in futures:
+                future.result()  # re-raise the first failure
+        _deterministic_tar_gz(tree, "goproxy", outfile)
+    log.info("Wrote %s", outfile)
+    return outfile
 
 
 def try_get_spec(destdir, tree_sha, spec):

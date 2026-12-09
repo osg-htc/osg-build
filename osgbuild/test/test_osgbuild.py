@@ -5,14 +5,17 @@
 
 import re
 import os
+import shutil
 from os.path import join as opj
 import sys
 import tarfile
 import unittest
+import zipfile
+from unittest import mock
 from unittest import makeSuite, TestCase
 
 import osgbuild.constants as C
-from osgbuild import srpm
+from osgbuild import fetch_sources, srpm
 from osgbuild.test.common import OSG_36, regex_in_list, go_to_temp_dir, common_setUp, \
     backtick_osg_build, checked_osg_build
 from osgbuild.utils import (
@@ -255,6 +258,185 @@ class TestFetch(TestCase):
                 contents),
             "srpm not successfully built")
 
+    def test_github_fetch_gomod(self):
+        go_to_temp_dir()
+        os.mkdir("upstream")
+        unslurp("upstream/github.source",
+                "type=github repo=spf13/cobra tag=v1.8.0 hash=a0a6ae020bb3899ff0276067863e50523f897370 gomod=true")
+        os.mkdir("osg")
+        unslurp("osg/cobra.spec", "Name: cobra\n")  # fetch requires a spec; cobra has none
+        contents = self.fetch_sources(".")
+
+        self.assertIn("cobra-1.8.0.tar.gz", contents, "source tarball not found")
+        self.assertIn("cobra-1.8.0-goproxy.tar.gz", contents, "goproxy tarball not found")
+        with tarfile.open("cobra-1.8.0-goproxy.tar.gz", "r") as tarfh:
+            names = set(tarfh.getnames())
+        for name in ("goproxy/github.com/spf13/pflag/@v/v1.0.5.mod",
+                     "goproxy/github.com/spf13/pflag/@v/v1.0.5.zip",
+                     "goproxy/github.com/cpuguy83/go-md2man/v2/@v/v2.0.3.zip",
+                     "goproxy/gopkg.in/yaml.v3/@v/v3.0.1.zip"):
+            self.assertIn(name, names)
+
+        if not shutil.which("go"):
+            return
+        # Build offline, the way a spec file would in Koji.
+        checked_call(["tar", "-xzf", "cobra-1.8.0.tar.gz"])
+        checked_call(["tar", "-xzf", "cobra-1.8.0-goproxy.tar.gz", "-C", "cobra-1.8.0"])
+        srcdir = os.path.abspath("cobra-1.8.0")
+        env = dict(os.environ,
+                   GOPROXY="file://" + opj(srcdir, "goproxy"),
+                   GOSUMDB="off",
+                   GOTOOLCHAIN="local",
+                   GOFLAGS="-mod=readonly -modcacherw",
+                   GOMODCACHE=opj(srcdir, ".gomodcache"),
+                   GOCACHE=opj(srcdir, ".gocache"),
+                   HTTP_PROXY="http://127.0.0.1:9",
+                   HTTPS_PROXY="http://127.0.0.1:9")
+        checked_call(["go", "build", "./..."], cwd=srcdir, env=env)
+
+
+class TestGoMod(TestCase):
+    """Tests for gomod=true that need no network: a local git repo and a
+    file:// module proxy"""
+
+    LIB = "example.com/Upper/lib"
+    LIB_VERSION = "v1.2.3"
+    GRAPH_ONLY = "example.com/graphonly"
+
+    def setUp(self):
+        self.workdir = go_to_temp_dir()
+        self.proxy = opj(self.workdir, "proxy")
+        self.repo = opj(self.workdir, "repo")
+
+        # A module needed for the build (go.mod + zip) and one needed only
+        # to resolve the module graph (go.mod only)
+        lib_dir = opj(self.proxy, "example.com", "!upper", "lib", "@v")
+        os.makedirs(lib_dir)
+        lib_mod = b"module example.com/Upper/lib\n\ngo 1.21\n"
+        self.lib_zip = opj(lib_dir, self.LIB_VERSION + ".zip")
+        with open(opj(lib_dir, self.LIB_VERSION + ".mod"), "wb") as f:
+            f.write(lib_mod)
+        prefix = "%s@%s/" % (self.LIB, self.LIB_VERSION)
+        with zipfile.ZipFile(self.lib_zip, "w") as zf:
+            zf.writestr(prefix + "go.mod", lib_mod)
+            zf.writestr(prefix + "lib.go", "package lib\n")
+        graph_dir = opj(self.proxy, "example.com", "graphonly", "@v")
+        os.makedirs(graph_dir)
+        graph_mod = b"module example.com/graphonly\n"
+        with open(opj(graph_dir, "v0.1.0.mod"), "wb") as f:
+            f.write(graph_mod)
+
+        go_sum = "".join([
+            "%s %s %s\n" % (self.LIB, self.LIB_VERSION, fetch_sources.go_zip_hash(self.lib_zip)),
+            "%s %s/go.mod %s\n" % (self.LIB, self.LIB_VERSION, fetch_sources.go_mod_hash(lib_mod)),
+            "%s v0.1.0/go.mod %s\n" % (self.GRAPH_ONLY, fetch_sources.go_mod_hash(graph_mod)),
+            # never fetched: the build uses the buildroot's go
+            "golang.org/toolchain v0.0.1-go1.22.0.linux-amd64 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+        ])
+        os.mkdir(self.repo)
+        unslurp(opj(self.repo, "go.mod"),
+                "module example.com/app\n\ngo 1.21\n\nrequire %s %s\n" % (self.LIB, self.LIB_VERSION))
+        unslurp(opj(self.repo, "go.sum"), go_sum)
+        self.sha = self._commit_and_tag()
+
+        self.patcher = mock.patch.object(fetch_sources, "GOPROXY_URL", "file://" + self.proxy)
+        self.patcher.start()
+
+    def tearDown(self):
+        self.patcher.stop()
+
+    def _git(self, *args):
+        return checked_backtick(
+            ["git", "-c", "user.name=test", "-c", "user.email=test@example.com",
+             "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"] + list(args),
+            cwd=self.repo)
+
+    def _commit_and_tag(self):
+        self._git("init", "-q")
+        self._git("add", "-A")
+        self._git("commit", "-q", "-m", "test")
+        self._git("tag", "-f", "v1.0.0")
+        return self._git("rev-parse", "HEAD")
+
+    def _fetch(self, destdir, nocheck=False):
+        ops = fetch_sources.FetchOptions(destdir=opj(self.workdir, destdir), cache_prefix=None,
+                                         nocheck=nocheck, want_spec=False)
+        os.makedirs(ops.destdir, exist_ok=True)
+        line = "type=git url=%s tag=v1.0.0 hash=%s gomod=true" % (self.repo, self.sha)
+        return fetch_sources.process_source_line(line, ops)
+
+    def test_goproxy_tarball(self):
+        files = self._fetch("out")
+        self.assertEqual([os.path.basename(f) for f in files],
+                         ["repo-1.0.0.tar.gz", "repo-1.0.0-goproxy.tar.gz"])
+        with tarfile.open(files[1], "r") as tarfh:
+            names = sorted(tarfh.getnames())
+        self.assertEqual(names, [
+            "goproxy",
+            "goproxy/example.com",
+            "goproxy/example.com/!upper",
+            "goproxy/example.com/!upper/lib",
+            "goproxy/example.com/!upper/lib/@v",
+            "goproxy/example.com/!upper/lib/@v/v1.2.3.mod",
+            "goproxy/example.com/!upper/lib/@v/v1.2.3.zip",
+            "goproxy/example.com/graphonly",
+            "goproxy/example.com/graphonly/@v",
+            "goproxy/example.com/graphonly/@v/v0.1.0.mod",
+        ])
+
+    def test_goproxy_tarball_is_reproducible(self):
+        first = self._fetch("out1")[1]
+        second = self._fetch("out2")[1]
+        with open(first, "rb") as f1, open(second, "rb") as f2:
+            self.assertEqual(f1.read(), f2.read())
+
+    def test_without_gomod_no_goproxy_tarball(self):
+        ops = fetch_sources.FetchOptions(destdir=opj(self.workdir, "out"), cache_prefix=None,
+                                         nocheck=False, want_spec=False)
+        os.makedirs(ops.destdir)
+        files = fetch_sources.process_source_line(
+            "type=git url=%s tag=v1.0.0 hash=%s gomod=false" % (self.repo, self.sha), ops)
+        self.assertEqual([os.path.basename(f) for f in files], ["repo-1.0.0.tar.gz"])
+
+    def test_tampered_zip(self):
+        with zipfile.ZipFile(self.lib_zip, "a") as zf:
+            zf.writestr("%s@%s/extra.go" % (self.LIB, self.LIB_VERSION), "package lib\n")
+        self.assertRaises(fetch_sources.ChecksumMismatch, self._fetch, "out")
+        # nocheck downgrades the mismatch to a warning, as for sha1sum
+        self.assertEqual(len(self._fetch("out-nocheck", nocheck=True)), 2)
+
+    def test_missing_module(self):
+        os.unlink(self.lib_zip)
+        self.assertRaises(fetch_sources.CouldNotDownload, self._fetch, "out")
+
+    def test_no_go_mod(self):
+        self._git("rm", "-q", "go.mod")
+        self.sha = self._commit_and_tag()
+        self.assertRaises(fetch_sources.SourceLineError, self._fetch, "out")
+
+    def test_no_go_sum(self):
+        self._git("rm", "-q", "go.sum")
+        self.sha = self._commit_and_tag()
+        with tarfile.open(self._fetch("out")[1], "r") as tarfh:
+            self.assertEqual(tarfh.getnames(), ["goproxy"])
+
+    def test_go_mod_hash(self):
+        # github.com/spf13/pflag v1.0.5/go.mod, as recorded in go.sum files
+        self.assertEqual(
+            fetch_sources.go_mod_hash(b"module github.com/spf13/pflag\n\ngo 1.12\n"),
+            "h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg=")
+
+    def test_go_escape(self):
+        self.assertEqual(fetch_sources.go_escape("github.com/BurntSushi/toml"),
+                         "github.com/!burnt!sushi/toml")
+
+    def test_parse_go_sum_rejects_bad_paths(self):
+        for line in ("example.com/../../etc v1.0.0 h1:x=",
+                     "/abs/path v1.0.0 h1:x=",
+                     "example.com/x ../v1.0.0 h1:x=",
+                     "example.com/x v1.0.0"):
+            self.assertRaises(fetch_sources.SourceLineError, fetch_sources.parse_go_sum, line)
+
 
 class TestMisc(TestCase):
     """Other tests"""
@@ -299,7 +481,7 @@ class TestMisc(TestCase):
             self.fail("osg-build --version failed")
 
 
-short_test_cases = (TestLint, TestRpmbuild, TestPrebuild, TestPrepare, TestFetch, TestMisc)
+short_test_cases = (TestLint, TestRpmbuild, TestPrebuild, TestPrepare, TestFetch, TestGoMod, TestMisc)
 TestSuiteShort = unittest.TestSuite()
 TestSuiteShort.addTests([makeSuite(t) for t in short_test_cases])
 TestSuiteAll = TestSuiteShort  # backward compat

@@ -22,227 +22,53 @@ log.setLevel(logging.ERROR)
 
 KEY_OSG_2 = "96d2b90f"
 KEY_OSG_4 = "1887c61a"
-KEY_OSG_23_developer = "92897c00"
+KEY_OSG_25_developer = "d4e9b1fc"
+KEY_OSG_26_developer = "4c458860"
 
 
-TAGS = ['condor-el6',
-        'condor-el7',
-        'condor-el7-build',
-        'devops-el7-build',
-        'devops-el7-itb',
-        'devops-el7-production',
-        'devops-el8-build',
-        'devops-el8-itb',
-        'devops-el8-production',
-        'devops-el9-build',
-        'devops-el9-itb',
-        'devops-el9-production',
-        'dist-el6',
-        'dist-el7',
-        'dist-el7-build',
-        'dist-el8',
-        'dist-el8-build',
-        'dist-el9',
-        'dist-el9-build',
-        'epelrescue-el6',
-        'epelrescue-el7',
-        'goc-el6-itb',
-        'goc-el6-production',
-        'goc-el7-itb',
-        'goc-el7-production',
-        'hcc-el6',
-        'hcc-el6-release',
-        'hcc-el6-testing',
-        'hcc-el7',
-        'hcc-el7-build',
-        'hcc-el7-release',
-        'hcc-el7-testing',
-        'hcc-el8',
-        'hcc-el8-build',
-        'hcc-el8-release',
-        'hcc-el8-testing',
-        'hcc-el9',
-        'hcc-el9-build',
-        'hcc-el9-release',
-        'hcc-el9-testing',
-        'kojira-fake',
-        'osg-23-el8-contrib',
-        'osg-23-el8-empty',
-        'osg-23-el9-contrib',
-        'osg-23-el9-empty',
-        'osg-23-internal-el8-build',
-        'osg-23-internal-el8-development',
-        'osg-23-internal-el8-release',
-        'osg-23-internal-el9-build',
-        'osg-23-internal-el9-development',
-        'osg-23-internal-el9-release',
-        'osg-23-main-el8-bootstrap',
-        'osg-23-main-el8-build',
-        'osg-23-main-el8-development',
-        'osg-23-main-el8-prerelease',
-        'osg-23-main-el8-release',
-        'osg-23-main-el8-testing',
-        'osg-23-main-el9-bootstrap',
-        'osg-23-main-el9-build',
-        'osg-23-main-el9-development',
-        'osg-23-main-el9-prerelease',
-        'osg-23-main-el9-release',
-        'osg-23-main-el9-testing',
-        'osg-23-upcoming-el8-build',
-        'osg-23-upcoming-el8-development',
-        'osg-23-upcoming-el8-prerelease',
-        'osg-23-upcoming-el8-release',
-        'osg-23-upcoming-el8-testing',
-        'osg-23-upcoming-el9-build',
-        'osg-23-upcoming-el9-development',
-        'osg-23-upcoming-el9-prerelease',
-        'osg-23-upcoming-el9-release',
-        'osg-23-upcoming-el9-testing',
-        'osg-3.4-el6-contrib',
-        'osg-3.4-el6-development',
-        'osg-3.4-el6-empty',
-        'osg-3.4-el6-prerelease',
-        'osg-3.4-el6-release',
-        'osg-3.4-el6-rolling',
-        'osg-3.4-el6-testing',
-        'osg-3.4-el7-build',
-        'osg-3.4-el7-contrib',
-        'osg-3.4-el7-development',
-        'osg-3.4-el7-empty',
-        'osg-3.4-el7-prerelease',
-        'osg-3.4-el7-release',
-        'osg-3.4-el7-release-build',
-        'osg-3.4-el7-rolling',
-        'osg-3.4-el7-testing',
-        'osg-3.5-el7-build',
-        'osg-3.5-el7-contrib',
-        'osg-3.5-el7-development',
-        'osg-3.5-el7-empty',
-        'osg-3.5-el7-prerelease',
-        'osg-3.5-el7-release',
-        'osg-3.5-el7-release-build',
-        'osg-3.5-el7-rolling',
-        'osg-3.5-el7-testing',
-        'osg-3.5-el8-build',
-        'osg-3.5-el8-contrib',
-        'osg-3.5-el8-development',
-        'osg-3.5-el8-empty',
-        'osg-3.5-el8-prerelease',
-        'osg-3.5-el8-release',
-        'osg-3.5-el8-release-build',
-        'osg-3.5-el8-rolling',
-        'osg-3.5-el8-testing',
-        'osg-3.5-upcoming-el7-build',
-        'osg-3.5-upcoming-el7-development',
-        'osg-3.5-upcoming-el7-prerelease',
-        'osg-3.5-upcoming-el7-release',
-        'osg-3.5-upcoming-el7-rolling',
-        'osg-3.5-upcoming-el7-testing',
-        'osg-3.5-upcoming-el8-build',
-        'osg-3.5-upcoming-el8-development',
-        'osg-3.5-upcoming-el8-prerelease',
-        'osg-3.5-upcoming-el8-release',
-        'osg-3.5-upcoming-el8-rolling',
-        'osg-3.5-upcoming-el8-testing',
-        'osg-3.6-el7-bootstrap',
-        'osg-3.6-el7-build',
-        'osg-3.6-el7-contrib',
-        'osg-3.6-el7-development',
-        'osg-3.6-el7-empty',
-        'osg-3.6-el7-prerelease',
-        'osg-3.6-el7-release',
-        'osg-3.6-el7-release-build',
-        'osg-3.6-el7-testing',
-        'osg-3.6-el8-bootstrap',
-        'osg-3.6-el8-build',
-        'osg-3.6-el8-contrib',
-        'osg-3.6-el8-development',
-        'osg-3.6-el8-empty',
-        'osg-3.6-el8-prerelease',
-        'osg-3.6-el8-release',
-        'osg-3.6-el8-release-build',
-        'osg-3.6-el8-testing',
-        'osg-3.6-el9-bootstrap',
-        'osg-3.6-el9-build',
-        'osg-3.6-el9-contrib',
-        'osg-3.6-el9-development',
-        'osg-3.6-el9-empty',
-        'osg-3.6-el9-prerelease',
-        'osg-3.6-el9-release',
-        'osg-3.6-el9-release-build',
-        'osg-3.6-el9-rolling',
-        'osg-3.6-el9-testing',
-        'osg-3.6-upcoming-el7-build',
-        'osg-3.6-upcoming-el7-development',
-        'osg-3.6-upcoming-el7-prerelease',
-        'osg-3.6-upcoming-el7-release',
-        'osg-3.6-upcoming-el7-testing',
-        'osg-3.6-upcoming-el8-build',
-        'osg-3.6-upcoming-el8-development',
-        'osg-3.6-upcoming-el8-prerelease',
-        'osg-3.6-upcoming-el8-release',
-        'osg-3.6-upcoming-el8-testing',
-        'osg-3.6-upcoming-el9-build',
-        'osg-3.6-upcoming-el9-development',
-        'osg-3.6-upcoming-el9-prerelease',
-        'osg-3.6-upcoming-el9-release',
-        'osg-3.6-upcoming-el9-rolling',
-        'osg-3.6-upcoming-el9-testing',
-        'osg-el6',
-        'osg-el6-internal',
-        'osg-el7',
-        'osg-el7-internal',
-        'osg-el7-internal-build',
-        'osg-el8',
-        'osg-el8-internal',
-        'osg-el8-internal-build',
-        'osg-el9',
-        'osg-el9-internal',
-        'osg-el9-internal-build',
-        'osg-upcoming-el7-build',
-        'osg-upcoming-el7-development',
-        'osg-upcoming-el7-prerelease',
-        'osg-upcoming-el7-release',
-        'osg-upcoming-el7-rolling',
-        'osg-upcoming-el7-testing',
-        'osg-upcoming-el8-build',
-        'osg-upcoming-el8-development',
-        'osg-upcoming-el8-prerelease',
-        'osg-upcoming-el8-release',
-        'osg-upcoming-el8-rolling',
-        'osg-upcoming-el8-testing',
-        ]
+# Only the Koji tags exercised by these fixtures are needed by the fake helper.
+TAGS = [
+    'osg-%s-%s-%s-%s' % (version, repo, dver, stage)
+    for version in ('25', '26')
+    for repo in ('main', 'upcoming')
+    for dver in ('el8', 'el9', 'el10')
+    for stage in ('development', 'testing', 'prerelease')
+]
 
 
 class FakeKojiHelper(osgbuild.kojiinter.KojiHelper):
     tagged_builds_by_tag = {
-            'osg-23-main-el9-development': [
-                {'nvr': 'goodpkg-2000-1.osg23.el9', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg23.el9', 'latest': True},
+            'osg-26-main-el10-development': [
+                {'nvr': 'goodpkg-2000-1.osg26.el10', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg26.el10', 'latest': True},
                 ],
-            'osg-23-main-el8-development': [
-                {'nvr': 'goodpkg-2000-1.osg23.el8', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg23.el8', 'latest': True},
+            'osg-26-main-el9-development': [
+                {'nvr': 'goodpkg-2000-1.osg26.el9', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg26.el9', 'latest': True},
                 ],
-            'osg-3.6-el7-development': [
-                {'nvr': 'goodpkg-1999-1.osg36.el7', 'latest': False},
-                {'nvr': 'goodpkg-2000-1.osg36.el7', 'latest': True},
-                {'nvr': 'reject-distinct-dvers-2-1.osg36.el7', 'latest': True},
-                {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osg36.el7', 'latest': True},
+            'osg-26-main-el8-development': [
+                {'nvr': 'goodpkg-2000-1.osg26.el8', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg26.el8', 'latest': True},
                 ],
-            'osg-3.6-el8-development': [
-                {'nvr': 'goodpkg-1999-1.osg36.el8', 'latest': False},
-                {'nvr': 'goodpkg-2000-1.osg36.el8', 'latest': True},
-                {'nvr': 'reject-distinct-dvers-1-1.osg36.el8', 'latest': True},
-                {'nvr': 'reject-distinct-repos-2-1.osg36.el8', 'latest': True},
-                {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osg36.el8', 'latest': True},
+            'osg-25-main-el10-development': [
+                {'nvr': 'goodpkg-1999-1.osg25.el10', 'latest': False},
+                {'nvr': 'goodpkg-2000-1.osg25.el10', 'latest': True},
+                {'nvr': 'reject-distinct-dvers-2-1.osg25.el10', 'latest': True},
+                {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osg25.el10', 'latest': True},
                 ],
-            'osg-3.6-el9-development': [
-                {'nvr': 'goodpkg-1999-1.osg36.el9', 'latest': False},
-                {'nvr': 'goodpkg-2000-1.osg36.el9', 'latest': True},
-                {'nvr': 'reject-distinct-dvers-1-1.osg36.el9', 'latest': True},
-                {'nvr': 'reject-distinct-repos-2-1.osg36.el9', 'latest': True},
-                {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osg36.el9', 'latest': True},
+            'osg-25-main-el8-development': [
+                {'nvr': 'goodpkg-1999-1.osg25.el8', 'latest': False},
+                {'nvr': 'goodpkg-2000-1.osg25.el8', 'latest': True},
+                {'nvr': 'reject-distinct-dvers-1-1.osg25.el8', 'latest': True},
+                {'nvr': 'reject-distinct-repos-2-1.osg25.el8', 'latest': True},
+                {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osg25.el8', 'latest': True},
+                ],
+            'osg-25-main-el9-development': [
+                {'nvr': 'goodpkg-1999-1.osg25.el9', 'latest': False},
+                {'nvr': 'goodpkg-2000-1.osg25.el9', 'latest': True},
+                {'nvr': 'reject-distinct-dvers-1-1.osg25.el9', 'latest': True},
+                {'nvr': 'reject-distinct-repos-2-1.osg25.el9', 'latest': True},
+                {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osg25.el9', 'latest': True},
                 ],
             'osg-upcoming-el7-development': [
                 {'nvr': 'goodpkg-1999-1.osgup.el7', 'latest': False},
@@ -256,43 +82,54 @@ class FakeKojiHelper(osgbuild.kojiinter.KojiHelper):
                 {'nvr': 'reject-distinct-dvers-2-1.osgup.el8', 'latest': True},
                 {'nvr': 'partially-overlapping-dvers-in-repo-1-1.osgup.el8', 'latest': True},
                 ],
-            'osg-23-upcoming-el9-development': [
-                {'nvr': 'goodpkg-2000-1.osg23up.el9', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg23up.el9', 'latest': True},
-                {'nvr': 'reject-invalid-key-1-1.osg23up.el9', 'latest': True},
+            'osg-26-upcoming-el9-development': [
+                {'nvr': 'goodpkg-2000-1.osg26up.el9', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg26up.el9', 'latest': True},
+                {'nvr': 'reject-invalid-key-1-1.osg26up.el9', 'latest': True},
             ],
-            'osg-23-upcoming-el8-development': [
-                {'nvr': 'goodpkg-2000-1.osg23up.el8', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg23up.el8', 'latest': True},
-                {'nvr': 'reject-invalid-key-1-1.osg23up.el8', 'latest': True},
+            'osg-26-upcoming-el8-development': [
+                {'nvr': 'goodpkg-2000-1.osg26up.el8', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg26up.el8', 'latest': True},
+                {'nvr': 'reject-invalid-key-1-1.osg26up.el8', 'latest': True},
             ],
-            'osg-3.6-upcoming-el7-development': [
-                {'nvr': 'goodpkg-2000-1.osg36up.el7', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg36up.el7', 'latest': True},
+            'osg-26-upcoming-el10-development': [
+                {'nvr': 'goodpkg-2000-1.osg26up.el10', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg26up.el10', 'latest': True},
+                {'nvr': 'reject-invalid-key-1-1.osg26up.el10', 'latest': True},
             ],
-            'osg-3.6-upcoming-el8-development': [
-                {'nvr': 'goodpkg-2000-1.osg36up.el8', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg36up.el8', 'latest': True},
+            'osg-25-upcoming-el10-development': [
+                {'nvr': 'goodpkg-2000-1.osg25up.el10', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg25up.el10', 'latest': True},
             ],
-            'osg-3.6-upcoming-el9-development': [
-                {'nvr': 'goodpkg-2000-1.osg36up.el9', 'latest': True},
-                {'nvr': 'reject-distinct-repos-1-1.osg36up.el9', 'latest': True},
+            'osg-25-upcoming-el8-development': [
+                {'nvr': 'goodpkg-2000-1.osg25up.el8', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg25up.el8', 'latest': True},
+            ],
+            'osg-25-upcoming-el9-development': [
+                {'nvr': 'goodpkg-2000-1.osg25up.el9', 'latest': True},
+                {'nvr': 'reject-distinct-repos-1-1.osg25up.el9', 'latest': True},
             ],
     }
 
     rpms_and_keyids_by_nvr = {
-        'goodpkg-2000-1.osg36up.el9':
-            [RpmKeyidsPair('goodpkg-2000-1.osg36up.el9.x86_64.rpm', {KEY_OSG_4})],
-        'goodpkg-2000-1.osg36up.el8':
-            [RpmKeyidsPair('goodpkg-2000-1.osg36up.el8.x86_64.rpm', {KEY_OSG_2})],
-        'goodpkg-2000-1.osg23up.el9':
-            [RpmKeyidsPair('goodpkg-2000-1.osg23up.el9.x86_64.rpm', {KEY_OSG_23_developer})],
-        'goodpkg-2000-1.osg23up.el8':
-            [RpmKeyidsPair('goodpkg-2000-1.osg23up.el8.x86_64.rpm', {KEY_OSG_23_developer})],
-        'reject-invalid-key-1-1.osg23up.el9':
-            [RpmKeyidsPair('reject-invalid-key-1-1.osg23up.el9.x86_64.rpm', {KEY_OSG_2})],
-        'reject-invalid-key-1-1.osg23up.el8':
-            [RpmKeyidsPair('reject-invalid-key-1-1.osg23up.el8.x86_64.rpm', {KEY_OSG_4})],
+        'goodpkg-2000-1.osg25up.el10':
+            [RpmKeyidsPair('goodpkg-2000-1.osg25up.el10.x86_64.rpm', {KEY_OSG_25_developer})],
+        'goodpkg-2000-1.osg25up.el9':
+            [RpmKeyidsPair('goodpkg-2000-1.osg25up.el9.x86_64.rpm', {KEY_OSG_25_developer})],
+        'goodpkg-2000-1.osg25up.el8':
+            [RpmKeyidsPair('goodpkg-2000-1.osg25up.el8.x86_64.rpm', {KEY_OSG_25_developer})],
+        'goodpkg-2000-1.osg26up.el10':
+            [RpmKeyidsPair('goodpkg-2000-1.osg26up.el10.x86_64.rpm', {KEY_OSG_26_developer})],
+        'goodpkg-2000-1.osg26up.el9':
+            [RpmKeyidsPair('goodpkg-2000-1.osg26up.el9.x86_64.rpm', {KEY_OSG_26_developer})],
+        'goodpkg-2000-1.osg26up.el8':
+            [RpmKeyidsPair('goodpkg-2000-1.osg26up.el8.x86_64.rpm', {KEY_OSG_26_developer})],
+        'reject-invalid-key-1-1.osg26up.el9':
+            [RpmKeyidsPair('reject-invalid-key-1-1.osg26up.el9.x86_64.rpm', {KEY_OSG_2})],
+        'reject-invalid-key-1-1.osg26up.el8':
+            [RpmKeyidsPair('reject-invalid-key-1-1.osg26up.el8.x86_64.rpm', {KEY_OSG_4})],
+        'reject-invalid-key-1-1.osg26up.el10':
+            [RpmKeyidsPair('reject-invalid-key-1-1.osg26up.el10.x86_64.rpm', {KEY_OSG_25_developer})],
     }
 
     want_success = True
@@ -350,13 +187,13 @@ class FakeKojiHelper(osgbuild.kojiinter.KojiHelper):
 
 
 class TestUtil(unittest.TestCase):
-    buildnvr = "osg-build-1.3.2-1.osg23.el9"
+    buildnvr = "osg-build-1.3.2-1.osg26.el9"
 
     def test_split_nvr(self):
-        self.assertEqual(('osg-build', '1.3.2', '1.osg23.el9'), osgbuild.utils.split_nvr(self.buildnvr))
+        self.assertEqual(('osg-build', '1.3.2', '1.osg26.el9'), osgbuild.utils.split_nvr(self.buildnvr))
 
     def test_split_repotag_dver(self):
-        self.assertEqual(('osg-build-1.3.2-1', 'osg23', 'el9'), promoter.split_repotag_dver(self.buildnvr))
+        self.assertEqual(('osg-build-1.3.2-1', 'osg26', 'el9'), promoter.split_repotag_dver(self.buildnvr))
         self.assertEqual(('foo-1-1', 'osg', ''), promoter.split_repotag_dver('foo-1-1.osg'))
         self.assertEqual(('foo-1-1', '', 'el7'), promoter.split_repotag_dver('foo-1-1.el7'))
         self.assertEqual(('foo-1-1', '', ''), promoter.split_repotag_dver('foo-1-1'))
@@ -389,26 +226,28 @@ class TestRouteLoader(unittest.TestCase):
         self.assertEqual(['el7'], self.routes['hcc'].dvers)
 
     def test_osg_route(self):
-        self.assertEqual('osg-23-main-%s-development', self.routes['23-main'].from_tag_hint)
-        self.assertEqual('osg-23-main-%s-testing', self.routes['23-main'].to_tag_hint)
-        self.assertEqual('osg23', self.routes['23-main'].repotag)
-        self.assertEqual('osg-23-upcoming-%s-development', self.routes['23-upcoming'].from_tag_hint)
-        self.assertEqual('osg-23-upcoming-%s-testing', self.routes['23-upcoming'].to_tag_hint)
-        self.assertEqual('osg23up', self.routes['23-upcoming'].repotag)
+        self.assertEqual('osg-26-main-%s-development', self.routes['26-main'].from_tag_hint)
+        self.assertEqual('osg-26-main-%s-testing', self.routes['26-main'].to_tag_hint)
+        self.assertEqual('osg26', self.routes['26-main'].repotag)
+        self.assertEqual(['el8', 'el9', 'el10'], self.routes['26-main'].dvers)
+        self.assertEqual('osg-26-upcoming-%s-development', self.routes['26-upcoming'].from_tag_hint)
+        self.assertEqual('osg-26-upcoming-%s-testing', self.routes['26-upcoming'].to_tag_hint)
+        self.assertEqual('osg26up', self.routes['26-upcoming'].repotag)
 
-        self.assertEqual('osg-3.6-%s-development', self.routes['3.6-testing'].from_tag_hint)
-        self.assertEqual('osg-3.6-%s-testing', self.routes['3.6-testing'].to_tag_hint)
-        self.assertEqual('osg36', self.routes['3.6-testing'].repotag)
-        self.assertEqual('osg-3.6-upcoming-%s-development', self.routes['3.6-upcoming'].from_tag_hint)
-        self.assertEqual('osg-3.6-upcoming-%s-testing', self.routes['3.6-upcoming'].to_tag_hint)
-        self.assertEqual('osg36up', self.routes['3.6-upcoming'].repotag)
+        self.assertEqual('osg-25-main-%s-development', self.routes['25-main'].from_tag_hint)
+        self.assertEqual('osg-25-main-%s-testing', self.routes['25-main'].to_tag_hint)
+        self.assertEqual('osg25', self.routes['25-main'].repotag)
+        self.assertEqual(['el8', 'el9', 'el10'], self.routes['25-main'].dvers)
+        self.assertEqual('osg-25-upcoming-%s-development', self.routes['25-upcoming'].from_tag_hint)
+        self.assertEqual('osg-25-upcoming-%s-testing', self.routes['25-upcoming'].to_tag_hint)
+        self.assertEqual('osg25up', self.routes['25-upcoming'].repotag)
 
     def test_route_alias(self):
         for key in 'from_tag_hint', 'to_tag_hint', 'repotag':
-            self.assertEqual(getattr(self.configuration.matching_routes('23-testing')[0], key),
-                             getattr(self.routes['23-main'], key))
-            self.assertEqual(getattr(self.configuration.matching_routes('3.6-rfr')[0], key),
-                             getattr(self.routes['3.6-prerelease'], key))
+            self.assertEqual(getattr(self.configuration.matching_routes('26-testing')[0], key),
+                             getattr(self.routes['26-main'], key))
+            self.assertEqual(getattr(self.configuration.matching_routes('25-prerelease')[0], key),
+                             getattr(self.routes['25-main-prerelease'], key))
 
     def test_type(self):
         for route in self.routes.values():
@@ -420,19 +259,19 @@ class TestPromoter(unittest.TestCase):
     def setUp(self):
         self.configuration = _config()
         self.kojihelper = FakeKojiHelper(False)
-        self.route_36testing = self.configuration.routes['3.6-testing']
-        self.promoter_36testing = self._make_promoter([self.route_36testing],
-                                                      dvers=self.route_36testing.dvers)
-        self.route_36upcoming = self.configuration.routes['3.6-upcoming']
-        self.promoter_36upcoming = self._make_promoter([self.route_36upcoming],
-                                                       dvers=self.route_36upcoming.dvers)
-        self.route_23main = self.configuration.routes['23-main']
-        self.promoter_23main = self._make_promoter([self.route_23main],
-                                                   dvers=self.route_23main.dvers)
-        self.route_23upcoming = self.configuration.routes['23-upcoming']
-        self.promoter_23upcoming = self._make_promoter([self.route_23upcoming],
-                                                       dvers=self.route_23upcoming.dvers)
-        self.multi_routes = [self.configuration.routes['23-main'], self.configuration.routes['3.6-testing']]
+        self.route_25testing = self.configuration.routes['25-main']
+        self.promoter_25testing = self._make_promoter([self.route_25testing],
+                                                      dvers=self.route_25testing.dvers)
+        self.route_25upcoming = self.configuration.routes['25-upcoming']
+        self.promoter_25upcoming = self._make_promoter([self.route_25upcoming],
+                                                       dvers=self.route_25upcoming.dvers)
+        self.route_26main = self.configuration.routes['26-main']
+        self.promoter_26main = self._make_promoter([self.route_26main],
+                                                   dvers=self.route_26main.dvers)
+        self.route_26upcoming = self.configuration.routes['26-upcoming']
+        self.promoter_26upcoming = self._make_promoter([self.route_26upcoming],
+                                                       dvers=self.route_26upcoming.dvers)
+        self.multi_routes = [self.configuration.routes['26-main'], self.configuration.routes['25-main']]
 
     def _make_promoter(self, routes, dvers):
         pairs = [(route, set(dvers)) for route in routes]
@@ -444,30 +283,30 @@ class TestPromoter(unittest.TestCase):
         return [x.nvr for x in promoter_obj.tag_pkg_args[route.to_tag_hint % dver]]
 
     def test_add_promotion(self):
-        self.promoter_36testing.add_promotion('goodpkg', ignore_signatures=True)
-        for dver in self.route_36testing.dvers:
+        self.promoter_25testing.add_promotion('goodpkg', ignore_signatures=True)
+        for dver in self.route_25testing.dvers:
             self.assertIn(
-                'goodpkg-2000-1.osg36.%s' % dver,
-                [x.nvr for x in self.promoter_36testing.tag_pkg_args[self.route_36testing.to_tag_hint % dver]])
+                'goodpkg-2000-1.osg25.%s' % dver,
+                [x.nvr for x in self.promoter_25testing.tag_pkg_args[self.route_25testing.to_tag_hint % dver]])
 
     def test_add_promotion_with_nvr(self):
-        self.promoter_36testing.add_promotion('goodpkg-2000-1.osg36.el8', ignore_signatures=True)
-        for dver in self.route_36testing.dvers:
+        self.promoter_25testing.add_promotion('goodpkg-2000-1.osg25.el8', ignore_signatures=True)
+        for dver in self.route_25testing.dvers:
             self.assertIn(
-                'goodpkg-2000-1.osg36.%s' % dver,
-                [x.nvr for x in self.promoter_36testing.tag_pkg_args[self.route_36testing.to_tag_hint % dver]])
+                'goodpkg-2000-1.osg25.%s' % dver,
+                [x.nvr for x in self.promoter_25testing.tag_pkg_args[self.route_25testing.to_tag_hint % dver]])
 
     def test_add_promotion_with_nvr_no_dist(self):
-        self.promoter_36testing.add_promotion('goodpkg-2000-1', ignore_signatures=True)
-        for dver in self.route_36testing.dvers:
+        self.promoter_25testing.add_promotion('goodpkg-2000-1', ignore_signatures=True)
+        for dver in self.route_25testing.dvers:
             self.assertIn(
-                'goodpkg-2000-1.osg36.%s' % dver,
-                [x.nvr for x in self.promoter_36testing.tag_pkg_args[self.route_36testing.to_tag_hint % dver]])
+                'goodpkg-2000-1.osg25.%s' % dver,
+                [x.nvr for x in self.promoter_25testing.tag_pkg_args[self.route_25testing.to_tag_hint % dver]])
 
     def test_add_promotion_with_signature_check(self):
         build_base = 'goodpkg-2000-1'
-        for route, prom in [(self.route_36upcoming, self.promoter_36upcoming),
-                            (self.route_23upcoming, self.promoter_23upcoming)]:
+        for route, prom in [(self.route_25upcoming, self.promoter_25upcoming),
+                            (self.route_26upcoming, self.promoter_26upcoming)]:
             repotag = route.repotag
             prom.add_promotion(build_base, ignore_signatures=False)
             self.assertEqual(prom.rejects, [])
@@ -477,47 +316,47 @@ class TestPromoter(unittest.TestCase):
 
     def test_reject_signature(self):
         build_base = 'reject-invalid-key-1-1'
-        route = self.route_23upcoming
+        route = self.route_26upcoming
         repotag = route.repotag
-        self.promoter_23upcoming.add_promotion(build_base, ignore_signatures=False)
-        self.assertNotEqual(self.promoter_23upcoming.rejects, [])
+        self.promoter_26upcoming.add_promotion(build_base, ignore_signatures=False)
+        self.assertEqual(len(route.dvers), len(self.promoter_26upcoming.rejects))
         self.assertTrue(all(
-            x.reason == promoter.Reject.REASON_MISSING_REQUIRED_SIGNATURE for x in self.promoter_23upcoming.rejects))
+            x.reason == promoter.Reject.REASON_MISSING_REQUIRED_SIGNATURE for x in self.promoter_26upcoming.rejects))
         for dver in route.dvers:
             build = '%s.%s.%s' % (build_base, repotag, dver)
             self.assertNotIn(build,
-                             self._tagged_nvrs(self.promoter_23upcoming, route, dver))
+                             self._tagged_nvrs(self.promoter_26upcoming, route, dver))
 
     def test_reject_add(self):
-        self.promoter_36testing.add_promotion('goodpkg', ignore_signatures=True)
-        self.promoter_36testing.add_promotion('reject-distinct-dvers', ignore_signatures=True)
+        self.promoter_25testing.add_promotion('goodpkg', ignore_signatures=True)
+        self.promoter_25testing.add_promotion('reject-distinct-dvers', ignore_signatures=True)
         self.assertNotIn(
-            'reject-distinct-dvers-1-1.osg36.el8',
-            [x.nvr for x in self.promoter_36testing.tag_pkg_args[self.route_36testing.to_tag_hint % 'el8']])
+            'reject-distinct-dvers-1-1.osg25.el8',
+            [x.nvr for x in self.promoter_25testing.tag_pkg_args[self.route_25testing.to_tag_hint % 'el8']])
 
     def test_reject_add_with_ignore(self):
-        self.promoter_36testing.add_promotion('goodpkg', ignore_signatures=True)
-        self.promoter_36testing.add_promotion('reject-distinct-dvers', ignore_rejects=True, ignore_signatures=True)
+        self.promoter_25testing.add_promotion('goodpkg', ignore_signatures=True)
+        self.promoter_25testing.add_promotion('reject-distinct-dvers', ignore_rejects=True, ignore_signatures=True)
         self.assertIn(
-            'reject-distinct-dvers-1-1.osg36.el8',
-            [x.nvr for x in self.promoter_36testing.tag_pkg_args[self.route_36testing.to_tag_hint % 'el8']])
+            'reject-distinct-dvers-1-1.osg25.el8',
+            [x.nvr for x in self.promoter_25testing.tag_pkg_args[self.route_25testing.to_tag_hint % 'el8']])
         self.assertIn(
-            'reject-distinct-dvers-2-1.osg36.el7',
-            [x.nvr for x in self.promoter_36testing.tag_pkg_args[self.route_36testing.to_tag_hint % 'el7']])
+            'reject-distinct-dvers-2-1.osg25.el10',
+            [x.nvr for x in self.promoter_25testing.tag_pkg_args[self.route_25testing.to_tag_hint % 'el10']])
 
     def test_new_reject(self):
-        self.promoter_36testing.add_promotion('reject-distinct-dvers', ignore_signatures=True)
-        rejs = self.promoter_36testing.rejects
+        self.promoter_25testing.add_promotion('reject-distinct-dvers', ignore_signatures=True)
+        rejs = self.promoter_25testing.rejects
         self.assertEqual(1, len(rejs))
         self.assertEqual('reject-distinct-dvers', rejs[0].pkg_or_build)
         self.assertEqual(promoter.Reject.REASON_DISTINCT_ACROSS_DISTS, rejs[0].reason)
 
     def test_multi_promote(self):
         prom = self._make_promoter(self.multi_routes,
-                                   dvers=self.route_23main.dvers)
+                                   dvers=self.route_26main.dvers)
         prom.add_promotion('goodpkg-2000-1', ignore_signatures=True)
-        for dver in self.route_23main.dvers:
-            for osgver, repo in [('23', '23-main'), ('3.6', '3.6')]:
+        for dver in self.route_26main.dvers:
+            for osgver, repo in [('26', '26-main'), ('25', '25-main')]:
                 tag = 'osg-%s-%s-testing' % (repo, dver)
                 dist = 'osg%s.%s' % (osgver.replace(".", ""), dver)
                 pkg = 'goodpkg-2000-1.%s' % dist
@@ -533,12 +372,12 @@ class TestPromoter(unittest.TestCase):
         self.assertEqual(promoter.Reject.REASON_DISTINCT_ACROSS_DISTS, rejs[0].reason)
 
     def test_do_promotions(self):
-        self.promoter_36testing.add_promotion('goodpkg', ignore_signatures=True)
-        promoted_builds = self.promoter_36testing.do_promotions()
+        self.promoter_25testing.add_promotion('goodpkg', ignore_signatures=True)
+        promoted_builds = self.promoter_25testing.do_promotions()
         self.assertEqual(3, len(self.kojihelper.newly_tagged_packages))
-        for dver in self.route_36testing.dvers:
-            tag = 'osg-3.6-%s-testing' % dver
-            dist = 'osg36.%s' % dver
+        for dver in self.route_25testing.dvers:
+            tag = 'osg-25-main-%s-testing' % dver
+            dist = 'osg25.%s' % dver
             nvr = 'goodpkg-2000-1.%s' % dist
             self.assertIn(tag, promoted_builds)
             self.assertIn(nvr, [x.nvr for x in promoted_builds[tag]])
@@ -547,19 +386,19 @@ class TestPromoter(unittest.TestCase):
 
     def test_do_multi_promotions(self):
         prom = self._make_promoter(self.multi_routes,
-                                   dvers=self.route_23main.dvers)
+                                   dvers=self.route_26main.dvers)
         prom.add_promotion('goodpkg-2000-1', ignore_signatures=True)
         promoted_builds = prom.do_promotions()
-        self.assertEqual(4, len(self.kojihelper.newly_tagged_packages))
-        for osgver, repo in [('23', '23-main'), ('3.6', '3.6')]:
-            for dver in self.route_23main.dvers:
+        self.assertEqual(6, len(self.kojihelper.newly_tagged_packages))
+        for osgver, repo in [('26', '26-main'), ('25', '25-main')]:
+            for dver in self.route_26main.dvers:
                 tag = 'osg-%s-%s-testing' % (repo, dver)
                 dist = 'osg%s.%s' % (osgver.replace(".", ""), dver)
                 nvr = 'goodpkg-2000-1.%s' % dist
                 self.assertIn(tag, promoted_builds)
                 self.assertIn(nvr, [x.nvr for x in promoted_builds[tag]])
                 self.assertEqual(1, len(promoted_builds[tag]))
-        self.assertEqual(4, len(promoted_builds))
+        self.assertEqual(6, len(promoted_builds))
 
     # def test_do_promote_with_partially_overlapping_dvers_between_repos(self):
     #     pairs = [(self.configuration.routes['3.4-testing'], set(['el6', 'el7'])),
@@ -575,17 +414,17 @@ class TestPromoter(unittest.TestCase):
         promoted_builds = {}
         if real_promotions:
             prom = self._make_promoter(self.multi_routes,
-                                       dvers=self.route_23main.dvers)
+                                       dvers=self.route_26main.dvers)
             prom.add_promotion('goodpkg-2000-1', ignore_signatures=True)
             promoted_builds = prom.do_promotions()
         expected_lines = [
             "**Promotions**",
-            "Promoted goodpkg-2000-1 to osg-23-main-el*-testing, osg-3.6-el*-testing",
+            "Promoted goodpkg-2000-1 to osg-26-main-el*-testing, osg-25-main-el*-testing",
             "**Build** | **Tag**",
             "--- | ---",
         ]
-        for osgver, repo in [('23', '23-main'), ('3.6', '3.6')]:
-            for dver in self.route_23main.dvers:
+        for osgver, repo in [('25', '25-main'), ('26', '26-main')]:
+            for dver in sorted(self.route_26main.dvers):
                 tag = 'osg-%s-%s-testing' % (repo, dver)
                 dist = 'osg%s.%s' % (osgver.replace(".", ""), dver)
                 nvr = 'goodpkg-2000-1.%s' % dist

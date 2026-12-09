@@ -306,6 +306,10 @@ class FakeKojiHelper(osgbuild.kojiinter.KojiHelper):
         self.newly_tagged_packages = []
         super(FakeKojiHelper, self).__init__(*args)
 
+    def read_config_file(self, config_file=None):
+        # The fake never talks to Koji, so it doesn't need the user's Koji config.
+        pass
+
     def get_first_tag(self, match, terms):
         if match != 'exact': raise NotImplementedError("match!='exact'")
         if terms in TAGS:

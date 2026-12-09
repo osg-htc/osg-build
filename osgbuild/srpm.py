@@ -284,10 +284,16 @@ class SRPMBuild:
         """lint task. Prebuild the package and run rpmlint on the SRPM."""
         if not shutil.which("rpmlint"):
             raise ProgramNotFoundError("rpmlint")
-        conf_file = utils.find_file("rpmlint.cfg", strict=True)
+        # rpmlint 2.x takes a TOML config with -c; 1.x a Python one with -f
+        version_out, _ = utils.sbacktick(["rpmlint", "--version"], err2out=True)
+        match = re.search(r"(\d+)\.\d+", version_out)
+        if match and int(match.group(1)) >= 2:
+            conf_args = ["-c", utils.find_file("rpmlint.toml", strict=True)]
+        else:
+            conf_args = ["-f", utils.find_file("rpmlint.cfg", strict=True)]
         srpm = self.prebuild()
         lint_output, lint_returncode = utils.sbacktick(
-            ["rpmlint", "-f", conf_file, srpm])
+            ["rpmlint"] + conf_args + [srpm])
 
         print(lint_output)
         if lint_returncode == 0:

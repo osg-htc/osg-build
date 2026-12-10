@@ -26,8 +26,9 @@ Possible fields names:
     filename: outfile if different than uri basename (type=uri, optional)
     sha1sum:  chksum of downloaded file (type=uri/cached, optional)
     submodules: true/false if we should include submodules in the archive (type=git/github, optional)
-    gomod:    true/false if we should also fetch the Go modules listed in the
-              repo's go.sum (type=git/github, optional; see below)
+    gomod_dirs: comma-separated list of the Go module directories whose
+              go.sum modules to fetch, "." for the top of the repo
+              (type=git/github, optional; see below)
 
 
 Each line is associated with a source 'type':
@@ -56,13 +57,16 @@ If type is unspecified, it will be inferred by the form of the first argument:
     /abs/path/to/file    -> uri (file://)
 
 
-Go modules (gomod=true):
+Go modules (gomod_dirs=...):
 
     RPM builds in Koji have no network access, so a Go program's
-    dependencies must be in the SRPM.  With gomod=true, every module version
-    in the go.sum at the root of the repo is downloaded from the Go module
-    proxy and checked against its go.sum hash.  The files are written to a
-    second tarball, NAME-VERSION-goproxy.tar.gz, laid out as a module proxy
+    dependencies must be in the SRPM.  gomod_dirs lists the repo's Go module
+    directories, "." for the top: every module version in their go.sum
+    files is downloaded from the Go module proxy and checked against its
+    go.sum hash.  gomod_dirs=. uses the go.sum at the top of the repo;
+    gomod_dirs=.,plugins/kafka uses the union of ./go.sum and
+    plugins/kafka/go.sum.  Each directory must have a go.mod.  The files are
+    written to a second tarball, NAME-VERSION-goproxy.tar.gz, laid out as a module proxy
     under a top-level 'goproxy/' directory.  A spec file uses it like this:
 
         Source1: %{name}-%{version}-goproxy.tar.gz
@@ -96,7 +100,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from typing import Optional
+from typing import List, Optional, Sequence
 
 from . import constants as C
 from .error import Error, GlobNotFoundError
@@ -255,7 +259,7 @@ def fetch_github_source(repo, tag, hash=None, ops=None, **kw):
 
 def fetch_git_source(url, tag, hash=None, ops=None,
         name=None, spec=None, tarball=None, prefix=None, submodules=False,
-        gomod=False):
+        gomod_dirs=None):
     name = name or re.sub(r'\.git$', '', os.path.basename(url))
     (_almost_required if ops.nocheck else _required)(hash, 'hash')
     spec = ops.want_spec and ("rpm/%s.spec" % name if spec is None else spec)
@@ -268,13 +272,36 @@ def fetch_git_source(url, tag, hash=None, ops=None,
         with utils.chdir(tempdir):
             return git_archive_remote_ref(
                 url, tag, hash, prefix, tarball, spec, submodules, ops,
-                gomod=_is_true(gomod)
+                gomod_dirs=_gomod_dirs(gomod_dirs)
             )
 
 
 def _is_true(value):
     """Interpret a true/false field from a .source line"""
     return bool(value) and str(value).lower() not in {"none", "false", "0"}
+
+
+def _gomod_dirs(value: Optional[str]) -> List[str]:
+    """Interpret the gomod_dirs field of a .source line, a comma-separated
+    list of module directories relative to the top of the repo ("." is the
+    top).  [] if the field is absent."""
+    if value is None:
+        return []
+    if not value.strip():
+        raise SourceLineError("gomod_dirs is empty; use gomod_dirs=. for the top of the repo")
+    dirs = []
+    for item in value.split(","):
+        item = item.strip()
+        if item.startswith("/"):
+            raise SourceLineError("Invalid gomod_dirs directory: %r" % item)
+        item = item.rstrip("/") or "."
+        parts = item.split("/")
+        if item.startswith("-") or any(part in ("", "..") for part in parts):
+            raise SourceLineError("Invalid gomod_dirs directory: %r" % item)
+        item = "/".join(part for part in parts if part != ".") or "."
+        if item not in dirs:
+            dirs.append(item)
+    return dirs
 
 
 def update_env(key, val):
@@ -299,7 +326,7 @@ def unchecked_call2(*args, **kw):
 def git_archive_remote_ref(
         url: str, tag: str, hash: Optional[str], prefix: str, tarball: str,
         spec: Optional[str], submodules: bool, ops: FetchOptions,
-        gomod: bool = False
+        gomod_dirs: Sequence[str] = ()
 ):
     """
     Create a tarball from a git tag (or branch) using git archive, optionally with submodules.
@@ -313,7 +340,8 @@ def git_archive_remote_ref(
         spec: optional, the path to the spec file within the git repo
         submodules: boolean, set to true if we should fetch submodules after checking out the main repo
         ops: other options
-        gomod: boolean, set to true if we should also create a tarball of the Go modules in go.sum
+        gomod_dirs: module directories ("." for the top) whose go.sum modules go in a
+            second tarball; empty for none
 
     Returns:
         The paths to the created tarball(s) and the spec file, if any.
@@ -340,9 +368,9 @@ def git_archive_remote_ref(
     ])
 
     goproxy_tar_gz = None
-    if gomod:
+    if gomod_dirs:
         goproxy_tar_gz = os.path.join(ops.destdir, prefix + "-goproxy.tar.gz")
-        make_goproxy_tarball(got_sha, goproxy_tar_gz, ops)
+        make_goproxy_tarball(got_sha, goproxy_tar_gz, ops, dirs=gomod_dirs)
 
     if _is_true(submodules):
         # We are asked for submodules. Pull all the submodules:
@@ -367,7 +395,7 @@ def git_archive_remote_ref(
     return list(filter(None, [dest_tar_gz, goproxy_tar_gz, spec]))
 
 
-# Go module proxy used by gomod=true.  Overridable for testing.
+# Go module proxy used by gomod_dirs.  Overridable for testing.
 GOPROXY_URL = "https://proxy.golang.org"
 GOPROXY_DOWNLOAD_THREADS = 8
 GOPROXY_TIMEOUT = 120
@@ -514,20 +542,48 @@ def _deterministic_tar_gz(srcdir, arcname, outfile):
                                 f)
 
 
+def _merge_go_sums(sums):
+    """Merge parsed go.sum files (lists from parse_go_sum) into one sorted
+    list.  A module version keeps every hash any of the files records for
+    it; two different hashes for the same file are an error."""
+    merged = {}
+    for modules in sums:
+        for path, version, mod_hash, zip_hash in modules:
+            entry = merged.setdefault((path, version), [None, None])
+            for i, digest in enumerate((mod_hash, zip_hash)):
+                if digest is None:
+                    continue
+                if entry[i] is not None and entry[i] != digest:
+                    raise SourceLineError("go.sum files disagree on the hash of %s %s%s"
+                                          % (path, version, "/go.mod" if i == 0 else ""))
+                entry[i] = digest
+    return sorted((path, version, hashes[0], hashes[1])
+                  for (path, version), hashes in merged.items())
+
+
 def make_goproxy_tarball(tree_sha: str, outfile: str, ops: FetchOptions,
-                         proxy: Optional[str] = None):
-    """Create a tarball of a Go module proxy holding every module in go.sum.
+                         proxy: Optional[str] = None, dirs: Sequence[str] = (".",)):
+    """Create a tarball of a Go module proxy holding every module in the
+    go.sum files of the module directories dirs ("." is the top of the repo).
 
     Must be called from within the git checkout.  go.mod and go.sum are read
     from tree_sha, the commit that was verified against the 'hash' field.
     The tarball has the single top-level directory 'goproxy'.
     """
     proxy = (proxy or GOPROXY_URL).rstrip("/")
-    _, rc = utils.sbacktick(["git", "cat-file", "-e", "%s:go.mod" % tree_sha], err2out=True)
-    if rc:
-        raise SourceLineError("gomod=true but there is no go.mod at the top of the repo")
-    go_sum, rc = utils.sbacktick(["git", "show", "%s:go.sum" % tree_sha], err2out=True)
-    modules = parse_go_sum(go_sum) if rc == 0 else []
+    sums = []
+    for moddir in dirs:
+        prefix = "" if moddir == "." else moddir + "/"
+        _, rc = utils.sbacktick(["git", "cat-file", "-e", "%s:%sgo.mod" % (tree_sha, prefix)],
+                                err2out=True)
+        if rc:
+            where = "at the top of the repo" if moddir == "." else "in %s" % moddir
+            raise SourceLineError("gomod_dirs is set but there is no go.mod %s" % where)
+        go_sum, rc = utils.sbacktick(["git", "show", "%s:%sgo.sum" % (tree_sha, prefix)],
+                                     err2out=True)
+        if rc == 0:
+            sums.append(parse_go_sum(go_sum))
+    modules = _merge_go_sums(sums)
     n_zips = sum(1 for m in modules if m[3])
     log.info("Retrieving %d Go modules (%d zips) from %s", len(modules), n_zips, proxy)
 

@@ -5,6 +5,13 @@ This is the changelog of the V2-branch of the OSG Build Tools.
 
 ## Unreleased
 
+### Changed
+
+- `gomod=true` is replaced by `gomod_dirs=`, a comma-separated list of the
+  repo's Go module directories, `.` for the top: `gomod_dirs=.` fetches the
+  modules of `go.sum`, and `gomod_dirs=.,plugins/kafka` the union of
+  `go.sum` and `plugins/kafka/go.sum`.  `gomod=` is no longer accepted.
+
 ### Fixed
 
 - `osg-build koji` and other VCS tasks failed with "Known remote not found"

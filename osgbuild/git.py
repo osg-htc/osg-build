@@ -182,7 +182,7 @@ def get_known_remote(package_dir):
         raise VCSError("Exit code %d getting git status for directory %s. Output:\n%s" % (err, package_dir, out))
     for line in out.splitlines():
         info = line.strip().split()
-        if len(info) != 3:
+        if len(info) < 3:  # partial clones append e.g. "[blob:none]"
             continue
         if info[2] != '(fetch)':
             continue
@@ -201,7 +201,7 @@ def get_fetch_url(package_dir, remote):
         raise VCSError("Exit code %d getting git status for directory %s. Output:\n%s" % (err, package_dir, out))
     for line in out.splitlines():
         info = line.strip().split()
-        if len(info) != 3:
+        if len(info) < 3:
             continue
         if info[2] != '(fetch)':
             continue

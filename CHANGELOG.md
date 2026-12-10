@@ -3,7 +3,7 @@ Changelog
 
 This is the changelog of the V2-branch of the OSG Build Tools.
 
-## Unreleased
+## 2.5.0 - 2026-12-10
 
 ### Changed
 

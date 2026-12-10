@@ -461,6 +461,60 @@ class TestGoMod(TestCase):
         self.assertEqual(fetch_sources.go_escape("github.com/BurntSushi/toml"),
                          "github.com/!burnt!sushi/toml")
 
+    def _add_submodule(self, go_sum):
+        """Commit a second module, sub/, whose go.sum is go_sum"""
+        os.mkdir(opj(self.repo, "sub"))
+        unslurp(opj(self.repo, "sub", "go.mod"), "module example.com/app/sub\n\ngo 1.21\n")
+        unslurp(opj(self.repo, "sub", "go.sum"), go_sum)
+        self.sha = self._commit_and_tag()
+
+    def _fetch_gomod(self, destdir, gomod):
+        ops = fetch_sources.FetchOptions(destdir=opj(self.workdir, destdir), cache_prefix=None,
+                                         nocheck=False, want_spec=False)
+        os.makedirs(ops.destdir, exist_ok=True)
+        line = "type=git url=%s tag=v1.0.0 hash=%s gomod=%s" % (self.repo, self.sha, gomod)
+        return fetch_sources.process_source_line(line, ops)
+
+    def _proxy_files(self, tarball):
+        with tarfile.open(tarball, "r") as tarfh:
+            return sorted(n for n in tarfh.getnames() if n.endswith((".mod", ".zip")))
+
+    def test_gomod_subdirs_union(self):
+        # sub/ needs only the graph-only module; "." only lib
+        graph_mod = b"module example.com/graphonly\n"
+        self._add_submodule("%s v0.1.0/go.mod %s\n"
+                            % (self.GRAPH_ONLY, fetch_sources.go_mod_hash(graph_mod)))
+        lib_mod = b"module example.com/Upper/lib\n\ngo 1.21\n"
+        unslurp(opj(self.repo, "go.sum"),
+                "%s %s %s\n%s %s/go.mod %s\n" % (
+                    self.LIB, self.LIB_VERSION, fetch_sources.go_zip_hash(self.lib_zip),
+                    self.LIB, self.LIB_VERSION, fetch_sources.go_mod_hash(lib_mod)))
+        self.sha = self._commit_and_tag()
+        lib = "goproxy/example.com/!upper/lib/@v/v1.2.3."
+        graph = "goproxy/example.com/graphonly/@v/v0.1.0.mod"
+        self.assertEqual(self._proxy_files(self._fetch_gomod("top", "true")[1]),
+                         [lib + "mod", lib + "zip"])
+        self.assertEqual(self._proxy_files(self._fetch_gomod("sub", "sub")[1]), [graph])
+        self.assertEqual(self._proxy_files(self._fetch_gomod("both", "./,sub/")[1]),
+                         [lib + "mod", lib + "zip", graph])
+
+    def test_gomod_subdirs_disagree(self):
+        self._add_submodule("%s %s/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+                            % (self.LIB, self.LIB_VERSION))
+        self.assertRaises(fetch_sources.SourceLineError, self._fetch_gomod, "out", ".,sub")
+
+    def test_gomod_subdir_without_go_mod(self):
+        self.assertRaises(fetch_sources.SourceLineError, self._fetch_gomod, "out", ".,missing")
+
+    def test_gomod_dirs(self):
+        dirs = fetch_sources._gomod_dirs
+        self.assertEqual(dirs("false"), [])
+        self.assertEqual(dirs("True"), ["."])
+        self.assertEqual(dirs("webapi"), ["webapi"])
+        self.assertEqual(dirs(" ., a/b/ ,./c,a/b"), [".", "a/b", "c"])
+        for bad in ("../x", "/abs", "a/../b", "a//b", "-x"):
+            self.assertRaises(fetch_sources.SourceLineError, dirs, bad)
+
     def test_parse_go_sum_rejects_bad_paths(self):
         for line in ("example.com/../../etc v1.0.0 h1:x=",
                      "/abs/path v1.0.0 h1:x=",

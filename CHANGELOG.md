@@ -12,6 +12,12 @@ This is the changelog of the V2-branch of the OSG Build Tools.
   modules of `go.sum`, and `gomod_dirs=.,plugins/kafka` the union of
   `go.sum` and `plugins/kafka/go.sum`.  `gomod=` is no longer accepted.
 
+### Fixed
+
+- `osg-build koji` and other VCS tasks failed with "Known remote not found"
+  in a partial clone (`git clone --filter=blob:none`), whose `git remote -v`
+  lines end with the filter, e.g. `(fetch) [blob:none]`.
+
 ## 2.4.1 - 2026-12-09
 
 ### Fixed

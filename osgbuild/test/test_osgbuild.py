@@ -15,7 +15,7 @@ from unittest import mock
 from unittest import makeSuite, TestCase
 
 import osgbuild.constants as C
-from osgbuild import fetch_sources, srpm
+from osgbuild import fetch_sources, git, srpm
 from osgbuild.test.common import OSG_36, regex_in_list, go_to_temp_dir, common_setUp, \
     backtick_osg_build, checked_osg_build
 from osgbuild.utils import (
@@ -562,6 +562,18 @@ class TestMisc(TestCase):
                         "%el8 not set for el8 build")
         self.assertTrue('--define=el7 0' in defines_el['el8'],
                         "%el7 not unset for el8 build")
+
+    def test_known_remote_in_partial_clone(self):
+        # `git clone --filter=blob:none` marks the promisor remote's lines
+        remotes = ("fork\thttps://github.com/someone/software-packaging.git (fetch)\n"
+                   "fork\thttps://github.com/someone/software-packaging.git (push)\n"
+                   "origin\thttps://github.com/osg-htc/software-packaging.git (fetch) [blob:none]\n"
+                   "origin\thttps://github.com/osg-htc/software-packaging.git (push)\n")
+        with mock.patch.object(git, "run_git_cmd", return_value=(remotes, 0)):
+            self.assertEqual(git.get_known_remote("."),
+                             ("origin", "https://github.com/osg-htc/software-packaging.git"))
+            self.assertEqual(git.get_fetch_url(".", "origin"),
+                             "https://github.com/osg-htc/software-packaging.git")
 
     def test_version(self):
         try:

@@ -293,7 +293,7 @@ class TestFetch(TestCase):
         go_to_temp_dir()
         os.mkdir("upstream")
         unslurp("upstream/github.source",
-                "type=github repo=spf13/cobra tag=v1.8.0 hash=a0a6ae020bb3899ff0276067863e50523f897370 gomod=true")
+                "type=github repo=spf13/cobra tag=v1.8.0 hash=a0a6ae020bb3899ff0276067863e50523f897370 gomod_dirs=.")
         os.mkdir("osg")
         unslurp("osg/cobra.spec", "Name: cobra\n")  # fetch requires a spec; cobra has none
         contents = self.fetch_sources(".")
@@ -327,7 +327,7 @@ class TestFetch(TestCase):
 
 
 class TestGoMod(TestCase):
-    """Tests for gomod=true that need no network: a local git repo and a
+    """Tests for gomod_dirs that need no network: a local git repo and a
     file:// module proxy"""
 
     LIB = "example.com/Upper/lib"
@@ -393,7 +393,7 @@ class TestGoMod(TestCase):
         ops = fetch_sources.FetchOptions(destdir=opj(self.workdir, destdir), cache_prefix=None,
                                          nocheck=nocheck, want_spec=False)
         os.makedirs(ops.destdir, exist_ok=True)
-        line = "type=git url=%s tag=v1.0.0 hash=%s gomod=true" % (self.repo, self.sha)
+        line = "type=git url=%s tag=v1.0.0 hash=%s gomod_dirs=." % (self.repo, self.sha)
         return fetch_sources.process_source_line(line, ops)
 
     def test_goproxy_tarball(self):
@@ -426,8 +426,12 @@ class TestGoMod(TestCase):
                                          nocheck=False, want_spec=False)
         os.makedirs(ops.destdir)
         files = fetch_sources.process_source_line(
-            "type=git url=%s tag=v1.0.0 hash=%s gomod=false" % (self.repo, self.sha), ops)
+            "type=git url=%s tag=v1.0.0 hash=%s" % (self.repo, self.sha), ops)
         self.assertEqual([os.path.basename(f) for f in files], ["repo-1.0.0.tar.gz"])
+
+    def test_gomod_is_not_a_field(self):
+        self.assertRaises(fetch_sources.SourceLineError, self._fetch_gomod, "out", "true",
+                          field="gomod")
 
     def test_tampered_zip(self):
         with zipfile.ZipFile(self.lib_zip, "a") as zf:
@@ -468,11 +472,11 @@ class TestGoMod(TestCase):
         unslurp(opj(self.repo, "sub", "go.sum"), go_sum)
         self.sha = self._commit_and_tag()
 
-    def _fetch_gomod(self, destdir, gomod):
+    def _fetch_gomod(self, destdir, gomod_dirs, field="gomod_dirs"):
         ops = fetch_sources.FetchOptions(destdir=opj(self.workdir, destdir), cache_prefix=None,
                                          nocheck=False, want_spec=False)
         os.makedirs(ops.destdir, exist_ok=True)
-        line = "type=git url=%s tag=v1.0.0 hash=%s gomod=%s" % (self.repo, self.sha, gomod)
+        line = "type=git url=%s tag=v1.0.0 hash=%s %s=%s" % (self.repo, self.sha, field, gomod_dirs)
         return fetch_sources.process_source_line(line, ops)
 
     def _proxy_files(self, tarball):
@@ -492,7 +496,7 @@ class TestGoMod(TestCase):
         self.sha = self._commit_and_tag()
         lib = "goproxy/example.com/!upper/lib/@v/v1.2.3."
         graph = "goproxy/example.com/graphonly/@v/v0.1.0.mod"
-        self.assertEqual(self._proxy_files(self._fetch_gomod("top", "true")[1]),
+        self.assertEqual(self._proxy_files(self._fetch_gomod("top", ".")[1]),
                          [lib + "mod", lib + "zip"])
         self.assertEqual(self._proxy_files(self._fetch_gomod("sub", "sub")[1]), [graph])
         self.assertEqual(self._proxy_files(self._fetch_gomod("both", "./,sub/")[1]),
@@ -508,11 +512,11 @@ class TestGoMod(TestCase):
 
     def test_gomod_dirs(self):
         dirs = fetch_sources._gomod_dirs
-        self.assertEqual(dirs("false"), [])
-        self.assertEqual(dirs("True"), ["."])
+        self.assertEqual(dirs(None), [])
+        self.assertEqual(dirs("."), ["."])
         self.assertEqual(dirs("webapi"), ["webapi"])
         self.assertEqual(dirs(" ., a/b/ ,./c,a/b"), [".", "a/b", "c"])
-        for bad in ("../x", "/abs", "a/../b", "a//b", "-x"):
+        for bad in ("", " ", "../x", "/abs", "a/../b", "a//b", "-x"):
             self.assertRaises(fetch_sources.SourceLineError, dirs, bad)
 
     def test_parse_go_sum_rejects_bad_paths(self):

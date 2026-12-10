@@ -5,12 +5,12 @@ This is the changelog of the V2-branch of the OSG Build Tools.
 
 ## Unreleased
 
-### Added
+### Changed
 
-- `gomod=` takes a comma-separated list of module directories as well as
-  `true`, for repos whose programs are in more than one Go module:
-  `gomod=.,plugins/kafka` fetches the modules of `go.sum` and
-  `plugins/kafka/go.sum`.
+- `gomod=true` is replaced by `gomod_dirs=`, a comma-separated list of the
+  repo's Go module directories, `.` for the top: `gomod_dirs=.` fetches the
+  modules of `go.sum`, and `gomod_dirs=.,plugins/kafka` the union of
+  `go.sum` and `plugins/kafka/go.sum`.  `gomod=` is no longer accepted.
 
 ## 2.4.1 - 2026-12-09
 
